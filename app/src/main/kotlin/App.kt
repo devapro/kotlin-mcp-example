@@ -35,6 +35,6 @@ fun main() {
     val mcpServer = createMcpServer(moexClient)
 
     // Start MCP server with SSE transport
-    logger.info("Starting MCP server on http://localhost:8080/sse")
+    logger.info("Starting MCP server on http://127.0.0.1:8080/sse")
     startMcpServerWithSSE(mcpServer, port = 8080)
 }

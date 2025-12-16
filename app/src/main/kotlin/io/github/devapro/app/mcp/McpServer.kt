@@ -112,8 +112,8 @@ fun createMcpServer(moexClient: MoexClient): Server {
 }
 
 fun startMcpServerWithSSE(server: Server, port: Int = 8080) {
-    logger.info("Starting embedded Netty server on port $port with SSE transport")
-    embeddedServer(Netty, port = port) {
+    logger.info("Starting embedded Netty server on localhost:$port with SSE transport")
+    embeddedServer(Netty, host = "127.0.0.1", port = port) {
         // Install MCP server with SSE
         mcp { server }
     }.start(wait = true)
