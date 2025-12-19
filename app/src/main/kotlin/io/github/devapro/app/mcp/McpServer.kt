@@ -55,40 +55,40 @@ fun createMcpServer(adbClient: AdbClient): Server {
     }
 
     // Tool 2: Open app
-    logger.info("Registering tool: open_app")
-    server.addTool(
-        name = "open_app",
-        description = "Launch an Android app by package name",
-        inputSchema = Tool.Input(
-            properties = buildJsonObject {
-                putJsonObject("package_name") {
-                    put("type", "string")
-                    put("description", "App package name (e.g., com.android.chrome)")
-                }
-                putJsonObject("device_id") {
-                    put("type", "string")
-                    put("description", "Device serial number (optional if only one device connected)")
-                }
-            },
-            required = listOf("package_name")
-        )
-    ) { request ->
-        val packageName = request.arguments["package_name"]?.jsonPrimitive?.contentOrNull
-        val deviceId = request.arguments["device_id"]?.jsonPrimitive?.contentOrNull
-        logger.info("Tool called: open_app, package=$packageName, device=$deviceId")
-        try {
-            val validatedPackage = packageName ?: throw IllegalArgumentException("package_name is required")
-            adbClient.openApp(validatedPackage, deviceId)
-            logger.info("Successfully launched $validatedPackage")
-            CallToolResult(content = listOf(TextContent("Successfully launched $validatedPackage")))
-        } catch (e: Exception) {
-            logger.error("Failed to open app", e)
-            CallToolResult(
-                isError = true,
-                content = listOf(TextContent("Failed to open app: ${e.message}"))
-            )
-        }
-    }
+//    logger.info("Registering tool: open_app")
+//    server.addTool(
+//        name = "open_app",
+//        description = "Launch an Android app by package name",
+//        inputSchema = Tool.Input(
+//            properties = buildJsonObject {
+//                putJsonObject("package_name") {
+//                    put("type", "string")
+//                    put("description", "App package name (e.g., com.android.chrome)")
+//                }
+//                putJsonObject("device_id") {
+//                    put("type", "string")
+//                    put("description", "Device serial number (optional if only one device connected)")
+//                }
+//            },
+//            required = listOf("package_name")
+//        )
+//    ) { request ->
+//        val packageName = request.arguments["package_name"]?.jsonPrimitive?.contentOrNull
+//        val deviceId = request.arguments["device_id"]?.jsonPrimitive?.contentOrNull
+//        logger.info("Tool called: open_app, package=$packageName, device=$deviceId")
+//        try {
+//            val validatedPackage = packageName ?: throw IllegalArgumentException("package_name is required")
+//            adbClient.openApp(validatedPackage, deviceId)
+//            logger.info("Successfully launched $validatedPackage")
+//            CallToolResult(content = listOf(TextContent("Successfully launched $validatedPackage")))
+//        } catch (e: Exception) {
+//            logger.error("Failed to open app", e)
+//            CallToolResult(
+//                isError = true,
+//                content = listOf(TextContent("Failed to open app: ${e.message}"))
+//            )
+//        }
+//    }
 
     // Tool 3: Open app by name
     logger.info("Registering tool: open_app_by_name")
@@ -504,6 +504,106 @@ fun createMcpServer(adbClient: AdbClient): Server {
             CallToolResult(
                 isError = true,
                 content = listOf(TextContent("Failed to remove proxy: ${e.message}"))
+            )
+        }
+    }
+
+    // Tool 12: List emulators
+    logger.info("Registering tool: list_emulators")
+    server.addTool(
+        name = "list_emulators",
+        description = "List available Android Virtual Devices (AVDs) that can be started"
+    ) { request ->
+        logger.info("Tool called: list_emulators")
+        try {
+            val emulators = adbClient.listEmulators()
+            val text = if (emulators.isEmpty()) {
+                "No emulators found. Create AVDs using Android Studio or avdmanager."
+            } else {
+                "Available emulators:\n" + emulators.joinToString("\n") { "- $it" }
+            }
+            logger.info("Found ${emulators.size} emulator(s)")
+            CallToolResult(content = listOf(TextContent(text)))
+        } catch (e: Exception) {
+            logger.error("Failed to list emulators", e)
+            CallToolResult(
+                isError = true,
+                content = listOf(TextContent("Failed to list emulators: ${e.message}"))
+            )
+        }
+    }
+
+    // Tool 13: Start emulator
+    logger.info("Registering tool: start_emulator")
+    server.addTool(
+        name = "start_emulator",
+        description = "Start an Android emulator by AVD name. Emulator runs in background and may take 1-2 minutes to boot.",
+        inputSchema = Tool.Input(
+            properties = buildJsonObject {
+                putJsonObject("avd_name") {
+                    put("type", "string")
+                    put("description", "AVD name from list_emulators")
+                }
+                putJsonObject("no_window") {
+                    put("type", "boolean")
+                    put("description", "Start emulator without UI window (headless mode, optional, default false)")
+                }
+                putJsonObject("wipe_data") {
+                    put("type", "boolean")
+                    put("description", "Wipe user data before starting (optional, default false)")
+                }
+            },
+            required = listOf("avd_name")
+        )
+    ) { request ->
+        val avdName = request.arguments["avd_name"]?.jsonPrimitive?.contentOrNull
+        val noWindow = request.arguments["no_window"]?.jsonPrimitive?.booleanOrNull ?: false
+        val wipeData = request.arguments["wipe_data"]?.jsonPrimitive?.booleanOrNull ?: false
+        logger.info("Tool called: start_emulator, avd=$avdName, noWindow=$noWindow, wipeData=$wipeData")
+        try {
+            val validatedAvdName = avdName ?: throw IllegalArgumentException("avd_name is required")
+            adbClient.startEmulator(validatedAvdName, noWindow, wipeData)
+            logger.info("Successfully started emulator: $validatedAvdName")
+            CallToolResult(content = listOf(TextContent(
+                "Emulator '$validatedAvdName' started in background. Use wait_for_emulator to wait for it to boot completely."
+            )))
+        } catch (e: Exception) {
+            logger.error("Failed to start emulator", e)
+            CallToolResult(
+                isError = true,
+                content = listOf(TextContent("Failed to start emulator: ${e.message}"))
+            )
+        }
+    }
+
+    // Tool 14: Wait for emulator boot
+    logger.info("Registering tool: wait_for_emulator")
+    server.addTool(
+        name = "wait_for_emulator",
+        description = "Wait for an emulator to boot completely. Returns device serial when ready.",
+        inputSchema = Tool.Input(
+            properties = buildJsonObject {
+                putJsonObject("timeout") {
+                    put("type", "number")
+                    put("description", "Maximum time to wait in seconds (optional, default 120)")
+                }
+            },
+            required = listOf()
+        )
+    ) { request ->
+        val timeout = request.arguments["timeout"]?.jsonPrimitive?.longOrNull ?: 120
+        logger.info("Tool called: wait_for_emulator, timeout=$timeout")
+        try {
+            val deviceSerial = adbClient.waitForEmulatorBoot(timeout)
+            logger.info("Emulator booted: $deviceSerial")
+            CallToolResult(content = listOf(TextContent(
+                "Emulator ready: $deviceSerial"
+            )))
+        } catch (e: Exception) {
+            logger.error("Failed waiting for emulator", e)
+            CallToolResult(
+                isError = true,
+                content = listOf(TextContent("Failed waiting for emulator: ${e.message}"))
             )
         }
     }
