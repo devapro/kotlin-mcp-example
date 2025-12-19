@@ -90,7 +90,43 @@ fun createMcpServer(adbClient: AdbClient): Server {
         }
     }
 
-    // Tool 3: Find element
+    // Tool 3: Open app by name
+    logger.info("Registering tool: open_app_by_name")
+    server.addTool(
+        name = "open_app_by_name",
+        description = "Find and launch an Android app by its display name. Presses HOME, searches for app icon on home screen, and taps it.",
+        inputSchema = Tool.Input(
+            properties = buildJsonObject {
+                putJsonObject("app_name") {
+                    put("type", "string")
+                    put("description", "App display name as shown on home screen (e.g., Chrome, Settings, Maps)")
+                }
+                putJsonObject("device_id") {
+                    put("type", "string")
+                    put("description", "Device serial number (optional if only one device connected)")
+                }
+            },
+            required = listOf("app_name")
+        )
+    ) { request ->
+        val appName = request.arguments["app_name"]?.jsonPrimitive?.contentOrNull
+        val deviceId = request.arguments["device_id"]?.jsonPrimitive?.contentOrNull
+        logger.info("Tool called: open_app_by_name, app=$appName, device=$deviceId")
+        try {
+            val validatedAppName = appName ?: throw IllegalArgumentException("app_name is required")
+            adbClient.openAppByName(validatedAppName, deviceId)
+            logger.info("Successfully opened app: $validatedAppName")
+            CallToolResult(content = listOf(TextContent("Successfully opened app: $validatedAppName")))
+        } catch (e: Exception) {
+            logger.error("Failed to open app by name", e)
+            CallToolResult(
+                isError = true,
+                content = listOf(TextContent("Failed to open app by name: ${e.message}"))
+            )
+        }
+    }
+
+    // Tool 4: Find element
     logger.info("Registering tool: find_element")
     server.addTool(
         name = "find_element",
